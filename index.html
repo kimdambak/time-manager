@@ -32,13 +32,14 @@
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer;background:none;border:none}
 
-  main{flex:1;min-height:0;overflow-y:auto;padding-top:var(--safe-t);width:100%;max-width:720px;margin:0 auto}
+  main{flex:1;min-height:0;overflow-y:auto;padding-top:calc(var(--safe-t) + 14px);width:100%;max-width:720px;margin:0 auto}
   .view{display:none}
   .view.active{display:block}
   #v-cal.active{display:flex;flex-direction:column;height:100%}
 
   /* ── 캘린더 ── */
-  .calhead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 12px}
+  .calhead{display:flex;align-items:flex-end;justify-content:space-between;padding:14px 18px 16px}
+  #v-cal.active{padding-bottom:12px}
   .calhead h1{font-size:26px;font-weight:900;letter-spacing:-.02em}
   .crumb{display:block;font-size:14px;font-weight:700;color:var(--muted);margin-bottom:2px;padding:2px 0}
   .crumb:empty{display:none}
@@ -68,7 +69,7 @@
   .circ{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;font-size:17px;color:var(--text);display:grid;place-items:center;flex-shrink:0}
   .dow{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line);padding-bottom:6px}
   .dow span{text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
-  .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));touch-action:pan-y}
+  .grid{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));touch-action:pan-y}
   .cell{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);overflow:hidden;min-width:0;min-height:0;text-align:left;color:var(--text)}
   .cell:nth-child(7n){border-right:none}
   .cell .dn{align-self:center;flex-shrink:0;font-size:12px;font-weight:700;min-width:22px;height:22px;padding:0 4px;display:grid;place-items:center;border-radius:11px;margin-bottom:1px}
@@ -78,6 +79,11 @@
   .cell.sel{background:var(--card2)}
   .chip{display:block;flex-shrink:0;font-size:10px;font-weight:600;line-height:15px;height:15px;padding:0 3px;border-left:2px solid;border-radius:2px;white-space:nowrap;overflow:hidden;color:#eee}
   .chip.done{opacity:.4;text-decoration:line-through}
+  .lanepad{flex-shrink:0;display:block}
+  .bar{position:absolute;height:15px;line-height:15px;font-size:10px;font-weight:600;padding:0 4px;white-space:nowrap;overflow:hidden;color:#eee;pointer-events:none;border-left:2px solid transparent}
+  .bar.l{border-top-left-radius:2px;border-bottom-left-radius:2px}
+  .bar.r{border-top-right-radius:5px;border-bottom-right-radius:5px}
+  .bar.done{opacity:.4;text-decoration:line-through}
   .more{flex-shrink:0;font-size:10px;font-weight:700;color:var(--muted);padding-left:3px;line-height:14px}
 
   /* ── 설정 ── */
@@ -249,8 +255,8 @@ function normalize(raw){
   const catIds=new Set(S.cats.map(c=>c.id));
   if(Array.isArray(raw.items)) S.items=raw.items.filter(it=>it&&it.id&&okDate(it.date)).map(it=>({
     id:String(it.id), title:String(it.title||'').slice(0,80), cat:catIds.has(it.cat)?it.cat:S.cats[0].id,
-    date:it.date, time:okTime(it.time), end:okTime(it.end),
-    repeat:REP[it.repeat]?it.repeat:'none', until:okDate(it.until)?it.until:'',
+    date:it.date, endDate:okDate(it.endDate)&&it.endDate>it.date?it.endDate:'', time:okTime(it.time), end:okTime(it.end),
+    repeat:REP[it.repeat]&&!(okDate(it.endDate)&&it.endDate>it.date)?it.repeat:'none', until:okDate(it.until)?it.until:'',
     skip:Array.isArray(it.skip)?it.skip.filter(okDate):[], memo:String(it.memo||'')
   }));
   if(raw.done&&typeof raw.done==='object') S.done=Object.fromEntries(Object.entries(raw.done).filter(([,v])=>v).map(([k])=>[k,1]));
@@ -280,6 +286,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 const catOf=id=>S.cats.find(c=>c.id===id)||{id:'',name:'미분류',color:'#9A9A9A'};
 const catOrder=id=>{const i=S.cats.findIndex(c=>c.id===id);return i<0?999:i;};
 function occurs(it,k){
+  if(it.endDate) return k>=it.date&&k<=it.endDate;
   if(k<it.date) return false;
   if(it.until&&k>it.until) return false;
   if(it.skip&&it.skip.includes(k)) return false;
@@ -292,7 +299,7 @@ function itemsOn(k){
   return S.items.filter(it=>occurs(it,k)).sort((a,b)=>
     catOrder(a.cat)-catOrder(b.cat) || (a.time||'99:99').localeCompare(b.time||'99:99') || a.title.localeCompare(b.title));
 }
-const doneKey=(it,k)=>it.id+'@'+k;
+const doneKey=(it,k)=>it.id+'@'+(it.endDate?it.date:k); // 여러 날 일정은 한 번 체크로 전체 완료
 const isDone=(it,k)=>!!S.done[doneKey(it,k)];
 
 /* ───────── 캘린더 ───────── */
@@ -361,15 +368,38 @@ function renderMonth(){
   g.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;
   const cellH=(g.clientHeight||rows*90)/rows;
   const max=Math.max(1,Math.floor((cellH-31)/17));
-  const t=today();
-  g.innerHTML=Array.from({length:rows*7},(_,i)=>{
-    const d=addDays(start,i), k=ymd(d), its=itemsOn(k);
-    const show=its.length>max?its.slice(0,max-1):its;
-    const chips=show.map(it=>{const c=catOf(it.cat);
-      return `<span class="chip ${isDone(it,k)?'done':''}" style="background:${c.color}2e;border-left-color:${c.color}">${esc(it.title)}</span>`;}).join('')
-      +(its.length>show.length?`<span class="more">+${its.length-show.length}</span>`:'');
+  const barMax=max>=2?max-1:max;          // 마지막 한 줄은 하루 일정·+n 자리
+  const t=today(), n=rows*7, startK=ymd(start), endK=ymd(addDays(start,n-1));
+  const multi=S.items.filter(it=>it.endDate&&it.endDate>=startK&&it.date<=endK)
+    .sort((a,b)=>a.date.localeCompare(b.date)||b.endDate.localeCompare(a.endDate)||catOrder(a.cat)-catOrder(b.cat));
+  const laneAt={}; let bars='';
+  for(let r=0;r<rows;r++){
+    const wk0=addDays(start,r*7), wkS=ymd(wk0), wkE=ymd(addDays(wk0,6)), used=[];
+    multi.forEach(it=>{
+      if(it.endDate<wkS||it.date>wkE) return;
+      const s0=it.date<wkS?wkS:it.date, e0=it.endDate>wkE?wkE:it.endDate;
+      const c0=Math.round((parse(s0)-wk0)/864e5), c1=Math.round((parse(e0)-wk0)/864e5);
+      let lane=0; while(used[lane]&&used[lane].slice(c0,c1+1).some(Boolean)) lane++;
+      used[lane]=used[lane]||Array(7).fill(false);
+      for(let c=c0;c<=c1;c++){ used[lane][c]=true; const k=ymd(addDays(wk0,c)); (laneAt[k]=laneAt[k]||[]).push(lane); }
+      if(lane>=barMax) return;
+      const col=catOf(it.cat), capL=it.date>=wkS, capR=it.endDate<=wkE;
+      bars+=`<span class="bar ${isDone(it,it.date)?'done':''} ${capL?'l':''} ${capR?'r':''}" style="left:calc(${c0} * 100% / 7 + 2px);width:calc(${c1-c0+1} * 100% / 7 - 4px);top:calc(${r} * 100% / ${rows} + 29px + ${lane*17}px);background:${col.color}2e;border-left-color:${capL?col.color:'transparent'}">${esc(it.title)}</span>`;
+    });
+  }
+  g.innerHTML=Array.from({length:n},(_,i)=>{
+    const d=addDays(start,i), k=ymd(d);
+    const singles=itemsOn(k).filter(it=>!it.endDate);
+    const lanes=laneAt[k]||[], slots=lanes.length?Math.min(Math.max(...lanes)+1,barMax):0;
+    const hiddenMulti=lanes.filter(l=>l>=barMax).length, room=max-slots;
+    const show=singles.length+hiddenMulti>room?singles.slice(0,Math.max(0,room-1)):singles;
+    const hidden=singles.length-show.length+hiddenMulti;
+    const chips=(slots?`<span class="lanepad" style="height:${slots*17-2}px"></span>`:'')
+      +show.map(it=>{const c=catOf(it.cat);
+        return `<span class="chip ${isDone(it,k)?'done':''}" style="background:${c.color}2e;border-left-color:${c.color}">${esc(it.title)}</span>`;}).join('')
+      +(hidden?`<span class="more">+${hidden}</span>`:'');
     return `<button class="cell ${d.getMonth()!==vm?'out':''} ${k===t?'today':''} ${k===selDate?'sel':''}" data-date="${k}"><span class="dn">${d.getDate()}</span>${chips}</button>`;
-  }).join('');
+  }).join('')+bars;
 }
 function moveMonth(n){
   if(calMode==='year'){ vy+=n; renderCal(); return; }
@@ -429,6 +459,8 @@ function renderDay(){
 }
 function entryHTML(it,k,c){
   const on=isDone(it,k), meta=[];
+  if(it.endDate){ const tot=Math.round((parse(it.endDate)-parse(it.date))/864e5)+1, nth=Math.round((parse(k)-parse(it.date))/864e5)+1;
+    meta.push(`${fmtShort(it.date)}–${fmtShort(it.endDate)} · ${nth}/${tot}일차`); }
   if(it.time) meta.push(it.end?`${it.time}–${it.end}`:it.time);
   if(it.repeat!=='none') meta.push(REP[it.repeat]);
   if(it.memo) meta.push(it.memo.split('\n')[0]);
@@ -443,7 +475,7 @@ let draft=null, editing=null;
 function openEditor(id,catId){
   const it=id?S.items.find(x=>x.id===id):null;
   editing=it?it.id:null;
-  draft=it?{...it}:{title:'',cat:catId||S.cats[0].id,date:selDate,time:'',end:'',repeat:'none',until:'',memo:''};
+  draft=it?{...it}:{title:'',cat:catId||S.cats[0].id,date:selDate,endDate:'',time:'',end:'',repeat:'none',until:'',memo:''};
   renderEditor(); $('#sheet').scrollTop=0; openSheet();
 }
 function renderEditor(){
@@ -455,16 +487,20 @@ function renderEditor(){
     <input class="i" id="fTitle" value="${esc(draft.title)}" placeholder="예: 하체 웨이트 / 은행 업무 / 책 30쪽" maxlength="80" enterkeyhint="done">
     <label class="f">분류</label>
     <div class="seg" id="fCat">${S.cats.map(c=>`<button data-v="${c.id}" class="${c.id===draft.cat?'on':''}"><i style="background:${c.color}"></i>${esc(c.name)}</button>`).join('')}</div>
-    <label class="f" id="fDateL">${rep==='none'?'날짜':'시작 날짜'}</label>
-    <input type="date" class="i" id="fDate" value="${draft.date}">
+    <div class="g2">
+      <div><label class="f" id="fDateL">${rep==='none'&&!draft.endDate?'날짜':'시작 날짜'}</label><input type="date" class="i" id="fDate" value="${draft.date}"></div>
+      <div><label class="f">종료 날짜 (여러 날)</label><input type="date" class="i" id="fEndDate" value="${draft.endDate||''}"></div>
+    </div>
     <div class="g2">
       <div><label class="f">시작 시간 (선택)</label><input type="time" class="i" id="fTime" value="${draft.time}"></div>
       <div><label class="f">종료 시간 (선택)</label><input type="time" class="i" id="fEnd" value="${draft.end}"></div>
     </div>
+    <div id="repWrap" style="${draft.endDate?'display:none':''}">
     <label class="f">반복</label>
     <div class="seg" id="fRep">${Object.entries(REP).map(([v,n])=>`<button data-v="${v}" class="${v===rep?'on':''}">${n}</button>`).join('')}</div>
     <div id="untilWrap" style="${rep==='none'?'display:none':''}">
       <label class="f">반복 종료일 (선택)</label><input type="date" class="i" id="fUntil" value="${draft.until}">
+    </div>
     </div>
     <label class="f">메모</label>
     <textarea class="i" id="fMemo" placeholder="선택">${esc(draft.memo)}</textarea>
@@ -477,8 +513,12 @@ function saveDraft(){
   if(!title){ toast('제목을 입력하세요'); return; }
   const date=$('#fDate').value;
   if(!okDate(date)){ toast('날짜를 선택하세요'); return; }
-  const d={title,cat:draft.cat,date,time:$('#fTime').value,end:$('#fEnd').value,repeat:draft.repeat,
-    until:draft.repeat==='none'?'':$('#fUntil').value,memo:$('#fMemo').value.trim()};
+  let endDate=$('#fEndDate').value;
+  if(endDate&&endDate<date){ toast('종료 날짜가 시작 날짜보다 빨라요'); return; }
+  if(endDate===date) endDate='';
+  const repeat=endDate?'none':draft.repeat;
+  const d={title,cat:draft.cat,date,endDate,time:$('#fTime').value,end:$('#fEnd').value,repeat,
+    until:repeat==='none'?'':$('#fUntil').value,memo:$('#fMemo').value.trim()};
   if(d.until&&d.until<d.date){ toast('종료일이 시작 날짜보다 빨라요'); return; }
   if(editing) Object.assign(S.items.find(x=>x.id===editing),d);
   else S.items.push({id:uid(),skip:[],...d});
@@ -513,6 +553,12 @@ function doDelete(mode){
   save(); renderDay(); renderCal(); toast('삭제했어요');
 }
 
+$('#sheet').addEventListener('input',e=>{
+  if(e.target.id!=='fEndDate'&&e.target.id!=='fDate') return;
+  const multi=!!$('#fEndDate').value&&$('#fEndDate').value>$('#fDate').value;
+  $('#repWrap').style.display=multi?'none':'';
+  $('#fDateL').textContent=multi||draft.repeat!=='none'?'시작 날짜':'날짜';
+});
 $('#sheet').addEventListener('click',e=>{
   const seg=e.target.closest('#fCat button, #fRep button');
   if(seg){
