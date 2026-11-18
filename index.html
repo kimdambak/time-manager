@@ -32,6 +32,28 @@
   /* ── 캘린더 ── */
   .calhead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 12px}
   .calhead h1{font-size:26px;font-weight:900;letter-spacing:-.02em}
+  .crumb{display:block;font-size:14px;font-weight:700;color:var(--muted);margin-bottom:2px;padding:2px 0}
+  .crumb:empty{display:none}
+  .mwrap{flex:1;min-height:0;display:flex;flex-direction:column}
+  .ywrap{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y}
+  .hide{display:none!important}
+  /* 연도 화면: 12개월 */
+  .ygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 14px;padding:10px 16px 24px;border-top:1px solid var(--line)}
+  .mmon{text-align:left;color:var(--text);min-width:0;cursor:pointer}
+  .mmon h4{font-size:15px;font-weight:900;margin-bottom:6px}
+  .mmon.cur h4{text-decoration:underline;text-underline-offset:4px}
+  .mg{display:grid;grid-template-columns:repeat(7,1fr);row-gap:1px}
+  .mg span{position:relative;font-size:9px;font-weight:600;text-align:center;height:16px;line-height:15px;color:#cfcfcf}
+  .mg span.t{color:var(--bg);background:var(--text);border-radius:50%}
+  .mg span i{position:absolute;left:50%;bottom:0;width:3px;height:3px;margin-left:-1.5px;border-radius:50%}
+  /* 전체 연도 화면 */
+  .yrs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px 24px;border-top:1px solid var(--line)}
+  .ycard{border:1px solid var(--line);border-radius:16px;padding:18px 16px;text-align:left;color:var(--text)}
+  .ycard.cur{border-color:var(--text)}
+  .ycard b{display:block;font-size:30px;font-weight:900;letter-spacing:-.02em}
+  .ycard span{font-size:12px;color:var(--muted);font-weight:700}
+  .ybar{display:flex;gap:2px;margin-top:12px;height:18px;align-items:flex-end}
+  .ybar i{flex:1;background:var(--line2);border-radius:1px;min-height:2px}
   .calhead h1 small{font-size:15px;color:var(--muted);font-weight:700;margin-left:6px}
   .hright{display:flex;gap:6px;align-items:center}
   .hbtn{font-size:13px;font-weight:700;color:var(--muted);padding:7px 12px;border:1px solid var(--line);border-radius:999px}
@@ -125,15 +147,19 @@
 <main>
   <section class="view active" id="v-cal">
     <div class="calhead">
-      <h1><span id="mTitle"></span><small id="yTitle"></small></h1>
+      <div><button class="crumb" id="crumb"></button><h1 id="calTitle"></h1></div>
       <div class="hright">
         <button class="hbtn" id="goToday">오늘</button>
-        <button class="circ" id="prevM" aria-label="이전 달">‹</button>
-        <button class="circ" id="nextM" aria-label="다음 달">›</button>
+        <button class="circ" id="prevM" aria-label="이전">‹</button>
+        <button class="circ" id="nextM" aria-label="다음">›</button>
       </div>
     </div>
-    <div class="dow" id="dow"></div>
-    <div class="grid" id="grid"></div>
+    <div class="mwrap" id="monthWrap">
+      <div class="dow" id="dow"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="ywrap hide" id="yearWrap"></div>
+    <div class="ywrap hide" id="yearsWrap"></div>
   </section>
 
   <section class="view" id="v-set">
@@ -266,9 +292,59 @@ let selDate=today();
 let vy=new Date().getFullYear(), vm=new Date().getMonth();
 const syncView=k=>{const d=parse(k);vy=d.getFullYear();vm=d.getMonth();};
 
+let calMode='month'; // 'years' | 'year' | 'month'
 function renderCal(){
-  $('#mTitle').textContent=`${vm+1}월`;
-  $('#yTitle').textContent=vy;
+  $('#monthWrap').classList.toggle('hide',calMode!=='month');
+  $('#yearWrap').classList.toggle('hide',calMode!=='year');
+  $('#yearsWrap').classList.toggle('hide',calMode!=='years');
+  $('#prevM').classList.toggle('hide',calMode==='years');
+  $('#nextM').classList.toggle('hide',calMode==='years');
+  if(calMode==='month'){
+    $('#crumb').textContent=`‹ ${vy}년`;
+    $('#calTitle').innerHTML=`${vm+1}월<small>${vy}</small>`;
+    renderMonth();
+  } else if(calMode==='year'){
+    $('#crumb').textContent='‹ 전체 연도';
+    $('#calTitle').textContent=`${vy}년`;
+    renderYear();
+  } else {
+    $('#crumb').textContent='';
+    $('#calTitle').textContent='연도';
+    renderYears();
+  }
+}
+function busyDays(y){ // 그 해에 일정이 있는 날 → 첫 일정의 분류 색
+  const map={}; if(!S.items.length) return map;
+  for(let d=new Date(y,0,1); d.getFullYear()===y; d=addDays(d,1)){
+    const k=ymd(d), its=itemsOn(k); if(its.length) map[k]=catOf(its[0].cat).color;
+  }
+  return map;
+}
+function renderYear(){
+  const busy=busyDays(vy), t=today(), ws=S.weekStart, now=new Date();
+  $('#yearWrap').innerHTML=`<div class="ygrid">${Array.from({length:12},(_,m)=>{
+    const first=new Date(vy,m,1), lead=(first.getDay()-ws+7)%7, last=new Date(vy,m+1,0).getDate();
+    let cells='<span></span>'.repeat(lead);
+    for(let d=1; d<=last; d++){ const k=`${vy}-${pad(m+1)}-${pad(d)}`;
+      cells+=`<span class="${k===t?'t':''}">${d}${busy[k]&&k!==t?`<i style="background:${busy[k]}"></i>`:''}</span>`; }
+    const cur=now.getFullYear()===vy&&now.getMonth()===m;
+    return `<div role="button" tabindex="0" class="mmon ${cur?'cur':''}" data-month="${m}"><h4>${m+1}월</h4><div class="mg">${cells}</div></div>`;
+  }).join('')}</div>`;
+}
+function renderYears(){
+  const cy=new Date().getFullYear();
+  let lo=cy-1, hi=cy+4;
+  S.items.forEach(it=>{ const y=+it.date.slice(0,4); if(y<lo) lo=y; if(y>hi) hi=y; });
+  let html='';
+  for(let y=lo; y<=hi; y++){
+    const busy=busyDays(y), n=Object.keys(busy).length;
+    const per=Array(12).fill(0); Object.keys(busy).forEach(k=>per[+k.slice(5,7)-1]++);
+    html+=`<button class="ycard ${y===cy?'cur':''}" data-year="${y}"><b>${y}</b><span>${n?`일정 있는 날 ${n}일`:'일정 없음'}</span>
+      <div class="ybar">${per.map(c=>`<i style="height:${c?Math.max(3,Math.min(18,c/31*18+3)):2}px;${c?'background:#fff':''}"></i>`).join('')}</div></button>`;
+  }
+  $('#yearsWrap').innerHTML=`<div class="yrs">${html}</div>`;
+}
+function renderMonth(){
   const ws=S.weekStart;
   $('#dow').innerHTML=Array.from({length:7},(_,i)=>`<span>${DOWS[(i+ws)%7]}</span>`).join('');
   const first=new Date(vy,vm,1), lead=(first.getDay()-ws+7)%7, last=new Date(vy,vm+1,0).getDate();
@@ -287,7 +363,14 @@ function renderCal(){
     return `<button class="cell ${d.getMonth()!==vm?'out':''} ${k===t?'today':''} ${k===selDate?'sel':''}" data-date="${k}"><span class="dn">${d.getDate()}</span>${chips}</button>`;
   }).join('');
 }
-function moveMonth(n){ vm+=n; if(vm<0){vm=11;vy--;} if(vm>11){vm=0;vy++;} renderCal(); }
+function moveMonth(n){
+  if(calMode==='year'){ vy+=n; renderCal(); return; }
+  if(calMode!=='month') return;
+  vm+=n; if(vm<0){vm=11;vy--;} if(vm>11){vm=0;vy++;} renderCal();
+}
+$('#crumb').onclick=()=>{ calMode=calMode==='month'?'year':'years'; renderCal(); $('#yearWrap').scrollTop=0; };
+$('#yearWrap').addEventListener('click',e=>{ const b=e.target.closest('[data-month]'); if(!b) return; vm=+b.dataset.month; calMode='month'; renderCal(); });
+$('#yearsWrap').addEventListener('click',e=>{ const b=e.target.closest('[data-year]'); if(!b) return; vy=+b.dataset.year; calMode='year'; renderCal(); $('#yearWrap').scrollTop=0; });
 
 $('#grid').addEventListener('click',e=>{
   const c=e.target.closest('.cell'); if(!c) return;
@@ -295,17 +378,17 @@ $('#grid').addEventListener('click',e=>{
 });
 $('#prevM').onclick=()=>moveMonth(-1);
 $('#nextM').onclick=()=>moveMonth(1);
-$('#goToday').onclick=()=>{ selDate=today(); syncView(selDate); renderCal(); };
-(()=>{ // 좌우로 밀어서 달 이동
+$('#goToday').onclick=()=>{ selDate=today(); syncView(selDate); calMode='month'; renderCal(); };
+['#grid','#yearWrap'].forEach(sel=>{ // 좌우로 밀어서 달·연도 이동
   let x0=null,y0=null;
-  const g=$('#grid');
+  const g=$(sel);
   g.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
   g.addEventListener('touchend',e=>{
     if(x0===null) return;
     const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0; x0=null;
     if(Math.abs(dx)>60&&Math.abs(dy)<50) moveMonth(dx<0?1:-1);
   },{passive:true});
-})();
+});
 let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{ if($('#v-cal').classList.contains('active')) renderCal(); },120);});
 
 /* ───────── 시트 ───────── */
