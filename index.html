@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <style>
-  @font-face{font-family:'HUFS';src:url(fonts/hufs-m.woff) format('woff');font-display:swap}
+  @font-face{font-family:'HUFS';src:url(fonts/hufs-l.woff) format('woff');font-display:swap}
   :root{
     --mc:#E8508A; --red:#E04848; --ink:#2b2b2b; --muted:#8d8f96; --dim:#b9bcc4;
     --line:#E6E8EE; --line2:#D2D5DD; --soft:#F5F6F9;
@@ -32,11 +32,13 @@
     --rowh:104px;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;background:#fff;color:var(--ink);font-family:'HUFS',-apple-system,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overscroll-behavior:none}
+  html,body{height:100%;background:#fff;color:var(--ink);font-family:'Gaegu','HUFS',-apple-system,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overscroll-behavior:none}
   body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer;background:none;border:none}
   .hw{font-family:'Gaegu','HUFS',cursive}
+  /* 내가 기록하는 내용만 한국외대체 L */
+  input,textarea,.chip,.bar,.ghost,.sfront .tt>span,.memo .tx,.dd>span,.ddrow .t div,.hrow .top b,.cn{font-family:'HUFS',-apple-system,sans-serif}
   .hide{display:none!important}
 
   main{flex:1;min-height:0;overflow-y:auto;padding-top:calc(var(--safe-t) + 8px);width:100%;max-width:720px;margin:0 auto;padding-bottom:84px}
@@ -395,7 +397,7 @@ function renderTop(){
   if(document.activeElement!==$('#goalIn')) $('#goalIn').value=g.goal;
   $('#priList').innerHTML=g.pri.map((p,i)=>`<div class="pr"><span class="pn hw">${i+1}.</span><button class="pbx ${p.d?'on':''}" data-pri="${i}" aria-label="완료"></button><input class="${p.d?'done':''}" data-pin="${i}" value="${esc(p.t)}" placeholder="우선순위 ${i+1}" maxlength="50"></div>`).join('');
   const pins=S.ddays.filter(d=>d.pin).sort((a,b)=>a.date.localeCompare(b.date));
-  $('#ddayBar').innerHTML=pins.map(d=>`<span class="dd">${esc(d.title)}<b class="hw">${ddayLabel(d)}</b></span>`).join('');
+  $('#ddayBar').innerHTML=pins.map(d=>`<span class="dd"><span>${esc(d.title)}</span><b class="hw">${ddayLabel(d)}</b></span>`).join('');
   $('#ddayBar').classList.toggle('hide',!pins.length);
 }
 function renderMonth(){
@@ -545,7 +547,7 @@ function openDay(k){
     </div>`;
   renderDay(); renderQCats(); $('#sheet').scrollTop=0; openSheet(); renderCal();
 }
-function renderQCats(){ $('#qCats').innerHTML=S.cats.map(c=>`<button data-qcat="${c.id}" class="${c.id===qCat?'on':''}">${dotHTML(c)}${esc(c.name)}</button>`).join(''); }
+function renderQCats(){ $('#qCats').innerHTML=S.cats.map(c=>`<button data-qcat="${c.id}" class="${c.id===qCat?'on':''}">${dotHTML(c)}<span class="cn">${esc(c.name)}</span></button>`).join(''); }
 function renderDay(){
   const k=selDate, d=parse(k), list=dayList(k), dn=list.filter(it=>isDone(it,k)).length, hol=holiday(k);
   $('#dayHead').innerHTML=`<div class="dayhdr">
@@ -565,7 +567,7 @@ function rowHTML(it,k){
     <div class="sfront" data-edit="${it.id}">
       <span class="tm">${it.time?(it.end?it.time+'<br>'+it.end:it.time):'—'}</span>
       <span class="tag ${c.color==='#FFFFFF'?'wdot':''}" style="background:${c.color}"></span>
-      <span class="tt">${esc(it.title)}${meta.length?`<small>${esc(meta.join(' · '))}</small>`:''}</span>
+      <span class="tt"><span>${esc(it.title)}</span>${meta.length?`<small>${esc(meta.join(' · '))}</small>`:''}</span>
       <button class="ck ${on?'on':''}" data-tick="${it.id}" style="${on?`background:${c.color==='#FFFFFF'?'#9aa0aa':c.color};border-color:${c.color==='#FFFFFF'?'#9aa0aa':c.color}`:''}" aria-label="완료"></button>
     </div></div>`;
 }
@@ -631,7 +633,7 @@ function renderEditor(){
     <label class="f">할 일</label>
     <input class="i" id="fTitle" value="${esc(draft.title)}" placeholder="예: 하체 웨이트" maxlength="80">
     <label class="f">분류</label>
-    <div class="seg" id="fCat">${S.cats.map(c=>`<button data-v="${c.id}" class="${c.id===draft.cat?'on':''}">${dotHTML(c)}${esc(c.name)}</button>`).join('')}</div>
+    <div class="seg" id="fCat">${S.cats.map(c=>`<button data-v="${c.id}" class="${c.id===draft.cat?'on':''}">${dotHTML(c)}<span class="cn">${esc(c.name)}</span></button>`).join('')}</div>
     <div class="g2">
       <div><label class="f">시작 시간</label><input type="time" class="i" id="fTime" value="${draft.time}"></div>
       <div><label class="f">끝 시간</label><input type="time" class="i" id="fEnd" value="${draft.end}"></div>
