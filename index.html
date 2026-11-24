@@ -24,7 +24,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <style>
-  @font-face{font-family:'HUFS';src:url(fonts/hufs-l.woff) format('woff');font-display:swap}
   :root{
     --mc:#E8508A; --red:#E04848; --ink:#2b2b2b; --muted:#8d8f96; --dim:#b9bcc4;
     --line:#E6E8EE; --line2:#D2D5DD; --soft:#F5F6F9;
@@ -32,13 +31,12 @@
     --rowh:104px;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;background:#fff;color:var(--ink);font-family:'Gaegu','HUFS',-apple-system,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overscroll-behavior:none}
+  html,body{height:100%;background:#fff;color:var(--ink);font-family:'Gaegu',-apple-system,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overscroll-behavior:none}
   body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
   button,input,select,textarea{font:inherit;color:inherit}
   button{cursor:pointer;background:none;border:none}
-  .hw{font-family:'Gaegu','HUFS',cursive}
-  /* 내가 기록하는 내용만 한국외대체 L */
-  input,textarea,.chip,.bar,.dragghost,.sfront .tt>span,.memo .tx,.dd>span,.ddrow .t div,.hrow .top b,.cn{font-family:'HUFS',-apple-system,sans-serif}
+  .hw{font-family:'Gaegu',cursive}
+  input,textarea,select{font-family:'Gaegu',-apple-system,sans-serif}
   .hide{display:none!important}
 
   main{flex:1;min-height:0;overflow-y:auto;padding-top:calc(var(--safe-t) + 6px);width:100%;max-width:720px;margin:0 auto}
@@ -91,7 +89,7 @@
   .cell.sel{background:var(--soft)}
   .cell.drop{background:#eef1f7;box-shadow:inset 0 0 0 2px var(--mc)}
   .hol{font-size:9px;color:var(--red);white-space:nowrap;overflow:hidden}
-  .ddl{font-size:9px;color:var(--mc);white-space:nowrap;overflow:hidden;font-family:'HUFS',sans-serif}
+  .ddl{font-size:9px;color:var(--mc);white-space:nowrap;overflow:hidden;font-family:'Gaegu',sans-serif}
   .chip{display:block;flex-shrink:0;font-size:10.5px;line-height:14px;height:14px;padding:0 3px;border-radius:3px;white-space:nowrap;overflow:hidden;-webkit-touch-callout:none}
   .chip.done{opacity:.35;text-decoration:line-through}
   .chip.picked{opacity:.3}
