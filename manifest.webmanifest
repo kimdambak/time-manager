@@ -1,7 +1,7 @@
 {
   "name": "달력",
   "short_name": "달력",
-  "description": "나의 달력 · 일정 · 메모 · 습관",
+  "description": "나의 달력 · 일정 · 메모 · 주기 일정",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
