@@ -13,10 +13,10 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="달력">
 <meta property="og:description" content="나의 달력 · 일정 · 메모 · 주기 일정">
-<meta property="og:image" content="https://time-manager-three-coral.vercel.app/og-dal3.png">
+<meta property="og:image" content="https://dal-ryeok-coral.vercel.app/og-dal3.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="https://time-manager-three-coral.vercel.app">
+<meta property="og:url" content="https://dal-ryeok-coral.vercel.app">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/dal-180.png">
 <link rel="icon" href="icons/dal-192.png">
@@ -541,12 +541,8 @@ let qCat=null, sheetMode='';
 function openDay(k){
   selDate=k; if(calMode==='month') syncView(k); sheetMode='day';
   qCat=S.cats.some(c=>c.id===S.lastCat)?S.lastCat:S.cats[0].id;
-  $('#sheetBody').innerHTML=`<div id="dayHead"></div><div id="dayList"></div>
-    <div class="quick">
-      <div class="qrow"><input type="time" id="qTime" aria-label="시간"><input id="qText" placeholder="할 일" maxlength="80" enterkeyhint="done"><button id="qAdd">추가</button></div>
-      <div class="qcats" id="qCats"></div>
-    </div>`;
-  renderDay(); renderQCats(); $('#sheet').scrollTop=0; openSheet(); renderCal();
+  $('#sheetBody').innerHTML=`<div id="dayHead"></div><div id="dayList" style="padding-bottom:16px"></div>`;
+  renderDay(); $('#sheet').scrollTop=0; openSheet(); renderCal();
 }
 function renderQCats(){ $('#qCats').innerHTML=S.cats.map(c=>`<button data-qcat="${c.id}" class="${c.id===qCat?'on':''}">${dotHTML(c)}<span class="cn">${esc(c.name)}</span></button>`).join(''); }
 function renderDay(){
@@ -556,7 +552,7 @@ function renderDay(){
     <div class="dt"><h3 class="hw" style="${d.getDay()===0||hol?'color:var(--red)':''}">${d.getMonth()+1}월 ${d.getDate()}일<small>${DOWS[d.getDay()]}</small></h3>
       <div class="sub">${hol?`<span class="hname">${esc(hol)}</span> · `:''}${k===today()?'오늘 · ':''}${list.length?`${dn}/${list.length} 완료`:'일정 없음'}</div></div>
     <button class="circ hw" data-dnav="1" aria-label="다음날">›</button></div>`;
-  $('#dayList').innerHTML=list.length?list.map(it=>rowHTML(it,k)).join(''):'<div class="empty">아래에 시간과 할 일을 적어 보세요</div>';
+  $('#dayList').innerHTML=list.length?list.map(it=>rowHTML(it,k)).join(''):'<div class="empty">이 날은 일정이 없어요</div>';
 }
 function rowHTML(it,k){
   const c=catOf(it.cat), on=isDone(it,k), meta=[];
@@ -635,10 +631,7 @@ function renderEditor(){
     <input class="i" id="fTitle" value="${esc(draft.title)}" placeholder="예: 하체 웨이트" maxlength="80">
     <label class="f">분류</label>
     <div class="seg" id="fCat">${S.cats.map(c=>`<button data-v="${c.id}" class="${c.id===draft.cat?'on':''}">${dotHTML(c)}<span class="cn">${esc(c.name)}</span></button>`).join('')}</div>
-    <div class="g2">
-      <div><label class="f">시작 시간</label><input type="time" class="i" id="fTime" value="${draft.time}"></div>
-      <div><label class="f">끝 시간</label><input type="time" class="i" id="fEnd" value="${draft.end}"></div>
-    </div>
+    <div id="timeWrap" style="margin-top:14px">${timeHTML()}</div>
     <div class="g2">
       <div><label class="f" id="fDateL">${multi||rep!=='none'?'시작 날짜':'날짜'}</label><input type="date" class="i" id="fDate" value="${draft.date}"></div>
       <div><label class="f">끝 날짜 (여러 날)</label><input type="date" class="i" id="fEndDate" value="${draft.endDate}"></div>
@@ -655,14 +648,19 @@ function renderEditor(){
     ${editing?'<button class="btn ghost" data-del="'+editing+'">삭제</button>':''}
   </div>`;
 }
+function timeHTML(){
+  if(!draft.time&&!draft.end&&!draft.showTime) return '<button class="mini-btn" data-addtime>+ 시간 넣기</button>';
+  return `<div style="display:flex;gap:8px;align-items:center"><input type="time" class="i" id="fTime" value="${draft.time||''}" aria-label="시간"><span style="color:var(--muted)">~</span><input type="time" class="i" id="fEnd" value="${draft.end||''}" aria-label="끝 시간"><button class="sq" data-cleartime aria-label="시간 지우기">✕</button></div>`;
+}
 function saveDraft(){
   const title=$('#fTitle').value.trim(); if(!title){ toast('할 일을 적어 주세요'); return; }
   const date=$('#fDate').value; if(!okDate(date)){ toast('날짜를 골라 주세요'); return; }
   let endDate=$('#fEndDate').value; if(endDate&&endDate<date){ toast('끝 날짜가 시작 날짜보다 빨라요'); return; }
   if(endDate===date) endDate='';
   const repeat=endDate?'none':draft.repeat;
-  const d={title,cat:draft.cat,date,endDate,time:$('#fTime').value,end:$('#fEnd').value,repeat,until:repeat==='none'?'':$('#fUntil').value,memo:$('#fMemo').value.trim()};
+  const d={title,cat:draft.cat,date,endDate,time:$('#fTime')?$('#fTime').value:'',end:$('#fEnd')?$('#fEnd').value:'',repeat,until:repeat==='none'?'':$('#fUntil').value,memo:$('#fMemo').value.trim()};
   if(d.until&&d.until<d.date){ toast('반복 끝나는 날이 시작 날짜보다 빨라요'); return; }
+  delete d.showTime;
   if(editing) Object.assign(S.items.find(x=>x.id===editing),d);
   else S.items.push({id:uid(),skip:[],...d});
   S.lastCat=d.cat;
@@ -702,8 +700,10 @@ $('#sheet').addEventListener('click',e=>{
   if(seg){ const p=seg.parentElement; p.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===seg));
     if(p.id==='fCat') draft.cat=seg.dataset.v; else { draft.repeat=seg.dataset.v; $('#untilWrap').style.display=draft.repeat==='none'?'none':''; $('#fDateL').textContent=draft.repeat==='none'&&!$('#fEndDate').value?'날짜':'시작 날짜'; }
     return; }
-  const b=e.target.closest('[data-dnav],[data-qcat],#qAdd,[data-tick],[data-del],[data-edit],[data-back],[data-save],[data-delmode]');
+  const b=e.target.closest('[data-addtime],[data-cleartime],[data-dnav],[data-qcat],#qAdd,[data-tick],[data-del],[data-edit],[data-back],[data-save],[data-delmode]');
   if(!b) return;
+  if('addtime' in b.dataset){ draft.showTime=true; $('#timeWrap').innerHTML=timeHTML(); return; }
+  if('cleartime' in b.dataset){ draft.time='';draft.end='';draft.showTime=false; $('#timeWrap').innerHTML=timeHTML(); return; }
   if(b.dataset.qcat){ qCat=b.dataset.qcat; renderQCats(); return; }
   if(b.id==='qAdd'){ quickAdd(); return; }
   if(b.dataset.tick){ toggleDone(b.dataset.tick); return; }
