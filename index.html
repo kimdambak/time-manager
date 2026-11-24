@@ -288,7 +288,6 @@
   <input class="i" id="loginEmail" type="email" placeholder="이메일" autocomplete="username" inputmode="email">
   <input class="i" id="loginPw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" style="margin-top:8px">
   <button class="btn" id="loginBtn">로그인</button>
-  <button class="btn text" id="signupBtn">처음이에요 · 계정 만들기</button>
   <div class="err" id="loginErr"></div>
 </div>
 
@@ -931,7 +930,6 @@ async function doLogin(isSignup){
   user=data.user; $('#loginPw').value=''; showLogin(false); toast(isSignup?'계정을 만들었어요':'로그인했어요'); await pull();
 }
 $('#loginBtn').onclick=()=>doLogin(false);
-$('#signupBtn').onclick=()=>doLogin(true);
 $('#loginPw').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing) doLogin(false); });
 async function logout(){ await push(); try{ await sb.auth.signOut(); }catch(e){} user=null; showLogin(true); }
 function showAcct(){ const el=$('#acctInfo'); if(!el) return;
