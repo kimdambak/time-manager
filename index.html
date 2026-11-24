@@ -310,7 +310,7 @@ const holiday=k=>HOLI[k]||({'01-01':'신정','03-01':'삼일절','05-05':'어린
 /* ───────── 데이터 ───────── */
 const DEFAULT=()=>({
   cats:[{id:'c1',name:'운동',color:'#169B62'},{id:'c2',name:'업무',color:'#FF883E'},{id:'c3',name:'작업',color:'#FFFFFF'},{id:'c4',name:'업로드',color:'#111111'}],
-  items:[], done:{}, order:{}, goals:{}, memos:[], habits:[], hlog:{}, ddays:[], weekStart:0, lastBackup:null, lastCat:'c1'
+  items:[], done:{}, order:{}, goals:{}, memos:[], habits:[], hlog:{}, ddays:[], weekStart:0, lastBackup:null, lastCat:'c1', _mtime:0, _synced:0
 });
 const okColor=c=>/^#[0-9a-fA-F]{6}$/.test(c||'')?c.toUpperCase():'#9A9A9A';
 const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
@@ -883,10 +883,19 @@ async function push(){
   try{
     const ts=new Date().toISOString(), body={...S}; delete body._mtime; delete body._synced;
     const {error}=await sb.from('app_state').upsert({user_id:user.id,data:body,updated_at:ts});
-    if(!error){ S._synced=Math.max(Date.parse(ts),S._mtime); saveLocal(); }
+    if(!error){ S._synced=Math.max(Date.parse(ts),S._mtime); saveLocal(); if(typeof showAcct==='function') showAcct(); }
   }catch(e){}
   pushing=false;
   if(S._mtime>S._synced) schedulePush();
+}
+function mergeStates(R,L){
+  const byId=(a,b)=>{ const m=new Map(); a.forEach(x=>m.set(x.id,x)); b.forEach(x=>{ if(!m.has(x.id)) m.set(x.id,x); }); return [...m.values()]; };
+  const out=normalize(R);
+  out.cats=byId(R.cats,L.cats); out.items=byId(R.items,L.items); out.memos=byId(R.memos,L.memos); out.ddays=byId(R.ddays,L.ddays); out.habits=byId(R.habits,L.habits);
+  out.done={...L.done,...R.done}; out.hlog={...L.hlog,...R.hlog}; out.order={...L.order,...R.order};
+  const empty=g=>!g||(!g.goal&&!(g.pri||[]).some(p=>p.t));
+  out.goals={...R.goals}; Object.entries(L.goals).forEach(([k,g])=>{ if(empty(out.goals[k])) out.goals[k]=g; });
+  return out;
 }
 async function pull(){
   if(!sb||!user) return;
@@ -896,7 +905,9 @@ async function pull(){
     const dirty=S._mtime>S._synced;
     if(data&&data.data){
       const rts=Date.parse(data.updated_at);
-      if(S._synced===0||(rts>S._synced&&(!dirty||rts>S._mtime))){ S=normalize(data.data); S._mtime=S._synced=rts; saveLocal(); refresh(); return; }
+      if(S._synced===0){ // 이 기기에서 처음 로그인: 서버 것과 이 기기 것을 합쳐요 (어느 쪽도 지우지 않음)
+        S=mergeStates(normalize(data.data),S); S._synced=rts; S._mtime=Math.max(Date.now(),rts+1); saveLocal(); refresh(); push(); return; }
+      if(rts>S._synced&&(!dirty||rts>S._mtime)){ S=normalize(data.data); S._mtime=S._synced=rts; saveLocal(); refresh(); return; }
       if(rts<=S._synced&&!dirty) return;
     }
     if(dirty||!data){ if(!data) S._mtime=Math.max(S._mtime,1); push(); }
