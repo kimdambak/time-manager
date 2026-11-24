@@ -1,5 +1,5 @@
 // 네트워크 우선: 온라인이면 항상 최신 버전, 오프라인이면 저장해 둔 화면을 보여줘요.
-const CACHE = 'dalryeok-v2';
+const CACHE = 'dalryeok-v3';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
