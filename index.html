@@ -214,6 +214,14 @@
   .qcats button{display:flex;align-items:center;gap:5px;flex-shrink:0;padding:5px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--muted)}
   .qcats button.on{border-color:var(--ink);color:var(--ink)}
 
+  .login{position:fixed;inset:0;z-index:100;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 28px calc(30px + var(--safe-b))}
+  .login.hide{display:none}
+  .login img{width:96px;height:96px;border-radius:22px;box-shadow:0 0 0 1px var(--line)}
+  .login h1{font-size:34px;font-weight:700;margin:14px 0 4px}
+  .login p{font-size:16px;color:var(--muted);text-align:center;line-height:1.5;margin-bottom:20px}
+  .login .i{max-width:340px;text-align:center;font-size:18px}
+  .login .btn{max-width:340px}
+  .login .err{color:#E5484D;font-size:14px;min-height:20px;margin-top:10px;text-align:center}
   .toast{position:fixed;left:50%;bottom:calc(130px + var(--safe-b));transform:translateX(-50%) translateY(10px);background:var(--ink);color:#fff;font-size:14px;padding:10px 18px;border-radius:999px;opacity:0;transition:.22s;z-index:90;pointer-events:none;white-space:nowrap}
   .toast.show{opacity:1;transform:translateX(-50%)}
 </style>
@@ -273,7 +281,18 @@
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"><button class="grab" id="grab" aria-label="닫기"></button><div id="sheetBody"></div></div>
 <div class="toast" id="toast"></div>
+<div class="login hide" id="login">
+  <img src="icons/dal-192.png" alt="">
+  <h1>달력</h1>
+  <p id="loginMsg">한 번만 로그인하면<br>어느 기기에서든 같은 일정이 보여요</p>
+  <input class="i" id="loginEmail" type="email" placeholder="이메일" autocomplete="username" inputmode="email">
+  <input class="i" id="loginPw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" style="margin-top:8px">
+  <button class="btn" id="loginBtn">로그인</button>
+  <button class="btn text" id="signupBtn">처음이에요 · 계정 만들기</button>
+  <div class="err" id="loginErr"></div>
+</div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ───────── 상수 ───────── */
 const KEY='dalryeok-v1', OLDKEY='tm-schedule-v1';
@@ -319,6 +338,7 @@ function normalize(raw){
   if(Array.isArray(raw.ddays)) S.ddays=raw.ddays.filter(d=>d&&d.id&&okDate(d.date)).map(d=>({id:String(d.id),title:String(d.title||'').slice(0,30),date:d.date,pin:d.pin?1:0}));
   S.weekStart=raw.weekStart===1?1:0; S.lastBackup=raw.lastBackup||null;
   S.lastCat=ids.has(raw.lastCat)?raw.lastCat:S.cats[0].id;
+  S._mtime=+raw._mtime||0; S._synced=+raw._synced||0;
   return S;
 }
 function load(){
@@ -334,7 +354,8 @@ function load(){
   return DEFAULT();
 }
 let S=load();
-const save=()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('저장 공간이 부족해요'); } };
+const saveLocal=()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('저장 공간이 부족해요'); } };
+const save=()=>{ S._mtime=Date.now(); saveLocal(); if(typeof schedulePush==='function') schedulePush(); };
 if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 
 /* ───────── 도우미 ───────── */
@@ -774,8 +795,10 @@ function renderMore(){
   } else if(moreView==='settings'){
     P.innerHTML=back+`<h2 class="ptitle">설정</h2>
       <div class="box"><b>주 시작 요일</b><div class="seg" id="wsSeg" style="margin-top:12px"><button data-v="0" class="${S.weekStart===0?'on':''}">일요일</button><button data-v="1" class="${S.weekStart===1?'on':''}">월요일</button></div></div>
+      <div class="box"><b>계정 · 자동 저장</b><p id="acctInfo">확인하는 중…</p><button class="btn text" id="logoutBtn">로그아웃</button></div>
       <div class="box" id="installBox"><b>홈 화면에 설치</b><p>아이폰: 사파리 아래 공유 버튼 → ‘홈 화면에 추가’를 누르면 앱처럼 전체 화면으로 열려요.</p></div>`;
     if(matchMedia('(display-mode: standalone)').matches||navigator.standalone) $('#installBox').style.display='none';
+    showAcct();
   }
 }
 function repText(it){
@@ -828,6 +851,7 @@ $('#morePage').addEventListener('click',e=>{
     S.items.filter(it=>it.cat===c.id).forEach(it=>removeItem(it.id)); S.cats=S.cats.filter(x=>x.id!==c.id); if(S.lastCat===c.id) S.lastCat=S.cats[0].id; save(); renderMore(); return; }
   if(b.id==='addCat'){ const used=new Set(S.cats.map(c=>c.color)), id='c'+uid(); S.cats.push({id,name:'새 분류',color:PALETTE.find(p=>!used.has(p))||'#9A9A9A'}); save(); renderMore(); const inp=document.querySelector(`[data-name="${id}"]`); if(inp){ inp.focus(); inp.select(); } return; }
   /* 설정 */
+  if(b.id==='logoutBtn'){ if(confirm('로그아웃할까요? 다시 로그인하면 일정은 그대로 돌아와요.')) logout(); return; }
   if(b.parentElement&&b.parentElement.id==='wsSeg'){ S.weekStart=+d.v; save(); b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); return; }
 });
 let nameT;
@@ -848,7 +872,72 @@ function show(v){
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>show(t.dataset.v));
 
 let rsz; addEventListener('resize',()=>{ clearTimeout(rsz); rsz=setTimeout(()=>{ if($('#v-cal').classList.contains('active')&&calMode==='month') renderMonth(); },120); });
+/* ───────── 서버 자동 저장 (Supabase) ───────── */
+const SB_URL='https://mkftpsinkwilxfebrsxt.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZnRwc2lua3dpbHhmZWJyc3h0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NTc0NjgsImV4cCI6MjExMTAzMzQ2OH0.5-9ucRtEdBZPxpxPuMMc24lByQTHBK_8qCns1SjkdhY';
+let sb=null, user=null, pushT=null, pushing=false;
+try{ sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'dalryeok-auth'}}); }catch(e){ sb=null; }
+function schedulePush(){ if(!user) return; clearTimeout(pushT); pushT=setTimeout(push,700); }
+async function push(){
+  if(!sb||!user||pushing) return; if(S._mtime<=S._synced) return;
+  pushing=true;
+  try{
+    const ts=new Date().toISOString(), body={...S}; delete body._mtime; delete body._synced;
+    const {error}=await sb.from('app_state').upsert({user_id:user.id,data:body,updated_at:ts});
+    if(!error){ S._synced=Math.max(Date.parse(ts),S._mtime); saveLocal(); }
+  }catch(e){}
+  pushing=false;
+  if(S._mtime>S._synced) schedulePush();
+}
+async function pull(){
+  if(!sb||!user) return;
+  try{
+    const {data,error}=await sb.from('app_state').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+    if(error) return;
+    const dirty=S._mtime>S._synced;
+    if(data&&data.data){
+      const rts=Date.parse(data.updated_at);
+      if(S._synced===0||(rts>S._synced&&(!dirty||rts>S._mtime))){ S=normalize(data.data); S._mtime=S._synced=rts; saveLocal(); refresh(); return; }
+      if(rts<=S._synced&&!dirty) return;
+    }
+    if(dirty||!data){ if(!data) S._mtime=Math.max(S._mtime,1); push(); }
+  }catch(e){}
+}
+function showLogin(on){ $('#login').classList.toggle('hide',!on); }
+async function doLogin(isSignup){
+  const err=$('#loginErr'); err.textContent='';
+  const em=$('#loginEmail').value.trim(), pw=$('#loginPw').value;
+  if(!/^\S+@\S+\.\S+$/.test(em)){ err.textContent='이메일을 확인해 주세요'; return; }
+  if(pw.length<6){ err.textContent='비밀번호는 6자 이상이에요'; return; }
+  const btn=isSignup?$('#signupBtn'):$('#loginBtn'), label=btn.textContent; btn.disabled=true; btn.textContent='잠시만요…';
+  let res;
+  try{ res=isSignup?await sb.auth.signUp({email:em,password:pw}):await sb.auth.signInWithPassword({email:em,password:pw}); }catch(e){ res={error:e}; }
+  btn.disabled=false; btn.textContent=label;
+  const {data,error}=res;
+  if(error){ const m=String(error.message||'');
+    err.textContent=/invalid login/i.test(m)?'이메일이나 비밀번호가 맞지 않아요':/already registered|already exists/i.test(m)?'이미 있는 계정이에요. 로그인을 눌러 주세요':/signups? not allowed|disabled/i.test(m)?'새 계정은 만들 수 없어요':/rate|seconds/i.test(m)?'잠시 후 다시 시도해 주세요':'로그인하지 못했어요. 다시 시도해 주세요';
+    return; }
+  if(!data.session){ err.textContent='메일함의 확인 링크를 누른 뒤 로그인해 주세요'; return; }
+  user=data.user; $('#loginPw').value=''; showLogin(false); toast(isSignup?'계정을 만들었어요':'로그인했어요'); await pull();
+}
+$('#loginBtn').onclick=()=>doLogin(false);
+$('#signupBtn').onclick=()=>doLogin(true);
+$('#loginPw').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing) doLogin(false); });
+async function logout(){ await push(); try{ await sb.auth.signOut(); }catch(e){} user=null; showLogin(true); }
+function showAcct(){ const el=$('#acctInfo'); if(!el) return;
+  el.innerHTML=user?`${esc(user.email)} 로 로그인됨<br>${S._mtime>S._synced?'저장 대기 중 (인터넷 연결되면 올라가요)':'모든 일정이 서버에 저장돼 있어요'}`:'로그인하지 않음'; }
+async function initSync(){
+  if(!sb){ return; }
+  const {data:{session}}=await sb.auth.getSession();
+  if(session&&session.user){ user=session.user; await pull(); }
+  else showLogin(true);
+  sb.auth.onAuthStateChange((ev,ss)=>{ if(ss&&ss.user) user=ss.user; });
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') pull(); else push(); });
+addEventListener('online',()=>{ push(); });
+addEventListener('pagehide',()=>{ push(); });
+
 renderCal(); requestAnimationFrame(()=>renderCal());
+initSync();
 if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
